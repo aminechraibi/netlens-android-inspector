@@ -100,7 +100,8 @@ fun StatsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("stats_list"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -128,7 +129,9 @@ fun StatsScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                modifier = Modifier
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                    .testTag("stats_export_card")
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text("Export Capture Logs", style = MaterialTheme.typography.titleMedium)
@@ -145,6 +148,7 @@ fun StatsScreen(
                         ExportFormat.entries.forEach { fmt ->
                             OutlinedButton(
                                 onClick = { onExport(fmt) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .weight(1f)
@@ -152,7 +156,7 @@ fun StatsScreen(
                             ) {
                                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(fmt.name, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp)
+                                Text(fmt.name, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                     }

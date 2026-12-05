@@ -432,4 +432,57 @@ class NetLensIntegrationTest {
         assertTrue(hex.contains("41 42 43 44"))
         assertTrue(hex.contains("truncated"))
     }
+
+    @Test
+    fun `bouncycastle root ca and leaf certificate ssl context generation succeeds on jvm`() {
+        val provider = org.bouncycastle.jce.provider.BouncyCastleProvider()
+        val kpGen = java.security.KeyPairGenerator.getInstance("RSA")
+        kpGen.initialize(2048)
+        val caKp = kpGen.generateKeyPair()
+        val leafKp = kpGen.generateKeyPair()
+
+        val now = System.currentTimeMillis()
+        val issuer = org.bouncycastle.asn1.x500.X500Name("CN=NetLens Test CA, O=NetLens, C=US")
+        val caBuilder = org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(
+            issuer,
+            java.math.BigInteger.ONE,
+            java.util.Date(now - 60_000),
+            java.util.Date(now + 86_400_000),
+            issuer,
+            caKp.public
+        )
+        caBuilder.addExtension(org.bouncycastle.asn1.x509.Extension.basicConstraints, true, org.bouncycastle.asn1.x509.BasicConstraints(true))
+        val caSigner = org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256WithRSAEncryption")
+            .setProvider(provider)
+            .build(caKp.private)
+        val caCert = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
+            .setProvider(provider)
+            .getCertificate(caBuilder.build(caSigner))
+
+        val leafBuilder = org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(
+            org.bouncycastle.asn1.x500.X500Name.getInstance(caCert.subjectX500Principal.encoded),
+            java.math.BigInteger.TEN,
+            java.util.Date(now - 60_000),
+            java.util.Date(now + 86_400_000),
+            org.bouncycastle.asn1.x500.X500Name("CN=api.example.com"),
+            leafKp.public
+        )
+        val leafSigner = org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256WithRSAEncryption")
+            .setProvider(provider)
+            .build(caKp.private)
+        val leafHolder = leafBuilder.build(leafSigner)
+        val leafCert = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
+            .setProvider(provider)
+            .getCertificate(leafHolder)
+
+        val ks = java.security.KeyStore.getInstance("PKCS12")
+        ks.load(null, null)
+        val pass = "leaf".toCharArray()
+        ks.setKeyEntry("leaf", leafKp.private, pass, arrayOf(leafCert, caCert))
+        val kmf = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm())
+        kmf.init(ks, pass)
+        val ctx = javax.net.ssl.SSLContext.getInstance("TLS")
+        ctx.init(kmf.keyManagers, null, java.security.SecureRandom())
+        assertEquals("TLS", ctx.protocol)
+    }
 }

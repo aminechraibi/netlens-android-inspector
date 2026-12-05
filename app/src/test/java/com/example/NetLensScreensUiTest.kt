@@ -9,12 +9,15 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.example.model.AppInfo
 import com.example.model.AppStat
@@ -101,6 +104,7 @@ class NetLensScreensUiTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("no_app_card"))
         composeTestRule.onNodeWithTag("no_app_capture_switch").assertIsOff()
         composeTestRule.onNodeWithTag("app_switch_com.example.browser").assertIsOff()
         composeTestRule.onNodeWithTag("app_switch_com.example.chat").assertIsOff()
@@ -180,7 +184,7 @@ class NetLensScreensUiTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("empty_select_apps_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("empty_select_apps_button").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(openedApps)
 
         flowsState = listOf(sampleFlow)
@@ -273,21 +277,22 @@ class NetLensScreensUiTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("realtime.chat.io:443").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("realtime.chat.io").onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithText("203.0.113.10:443").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("detail_tab_1").performClick()
+        composeTestRule.onNodeWithTag("detail_tab_1").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Bearer [REDACTED]").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("detail_tab_2").performClick()
+        composeTestRule.onNodeWithTag("detail_tab_2").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("JSON (Formatted)").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("detail_tab_3").performClick()
+        composeTestRule.onNodeWithTag("detail_tab_3").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Client → Server").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("detail_tab_4").performClick()
+        composeTestRule.onNodeWithTag("detail_tab_4").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("WebSocket Frames (1)").assertIsDisplayed()
     }
@@ -323,14 +328,16 @@ class NetLensScreensUiTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("open_saved_export_button").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("export_har_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("stats_list").performScrollToNode(hasTestTag("stats_export_card"))
+        composeTestRule.onNodeWithTag("open_saved_export_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("export_har_button").performClick()
         assertEquals(ExportFormat.HAR, exportedFormat)
 
         hasSaved = true
         savedLabel = "HAR"
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("open_saved_export_button").performScrollTo().assertIsEnabled().performClick()
+        composeTestRule.onNodeWithTag("stats_list").performScrollToNode(hasTestTag("stats_export_card"))
+        composeTestRule.onNodeWithTag("open_saved_export_button").assertIsEnabled().performClick()
         assertTrue(openedSaved)
     }
 
@@ -366,25 +373,25 @@ class NetLensScreensUiTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("dark_theme_switch").assertIsOff().performClick()
+        composeTestRule.onNodeWithTag("dark_theme_switch").performScrollTo().assertIsOff().performClick()
         assertEquals(true, darkChanged)
-        composeTestRule.onNodeWithTag("redact_credentials_switch").assertIsOn()
+        composeTestRule.onNodeWithTag("redact_credentials_switch").performScrollTo().assertIsOn()
 
         composeTestRule.onNodeWithTag("settings_tab_1").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("web_server_toggle_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("web_server_toggle_button").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(webToggled)
-        composeTestRule.onNodeWithText("TestPass99").assertIsDisplayed()
+        composeTestRule.onNodeWithText("TestPass99").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("settings_tab_2").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("tls_mitm_switch").assertIsOn()
+        composeTestRule.onNodeWithTag("tls_mitm_switch").performScrollTo().assertIsOn()
         composeTestRule.onNodeWithTag("open_saved_ca_button").performScrollTo().assertIsEnabled().performClick()
         assertTrue(openedCert)
 
         composeTestRule.onNodeWithTag("settings_tab_3").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("support_kofi_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("support_kofi_button").performScrollTo().assertIsDisplayed()
         assertFalse(InspectorSettings().darkTheme)
     }
 }

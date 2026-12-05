@@ -191,6 +191,7 @@ fun AppsScreen(
                         )
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onToggleNoAppTraffic(!captureNoAppTraffic) }
+                        .testTag("no_app_card")
                 ) {
                     Row(
                         modifier = Modifier

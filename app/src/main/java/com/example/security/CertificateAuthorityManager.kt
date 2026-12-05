@@ -58,7 +58,7 @@ class CertificateAuthorityManager(private val context: Context) {
         val existing = Security.getProvider("BC")
         if (existing == null || existing.javaClass.name != BouncyCastleProvider::class.java.name) {
             Security.removeProvider("BC")
-            Security.addProvider(BouncyCastleProvider())
+            Security.addProvider(bcProvider)
         }
     }
 
@@ -173,11 +173,11 @@ class CertificateAuthorityManager(private val context: Context) {
         )
 
         val signer = JcaContentSignerBuilder("SHA256WithRSAEncryption")
-            .setProvider(BouncyCastleProvider())
+            .setProvider(bcProvider)
             .build(keyPair.private)
         val holder = builder.build(signer)
         val cert = JcaX509CertificateConverter()
-            .setProvider(BouncyCastleProvider())
+            .setProvider(bcProvider)
             .getCertificate(holder)
 
         val ks = KeyStore.getInstance("PKCS12")
@@ -209,7 +209,7 @@ class CertificateAuthorityManager(private val context: Context) {
             val notAfter = Date(now + 365L * 24L * 60L * 60L * 1000L)
             val serial = BigInteger(128, secureRandom).abs()
 
-            val issuer = X500Name(rootCert.subjectX500Principal.name)
+            val issuer = X500Name.getInstance(rootCert.subjectX500Principal.encoded)
             val subject = X500Name("CN=$cleanHost")
             val builder = JcaX509v3CertificateBuilder(
                 issuer,
@@ -245,11 +245,12 @@ class CertificateAuthorityManager(private val context: Context) {
             )
 
             val signer = JcaContentSignerBuilder("SHA256WithRSAEncryption")
-                .setProvider(BouncyCastleProvider())
+                .setProvider(bcProvider)
                 .build(rootKey)
             val holder = builder.build(signer)
-            val leafCert = CertificateFactory.getInstance("X.509")
-                .generateCertificate(ByteArrayInputStream(holder.encoded)) as X509Certificate
+            val leafCert = JcaX509CertificateConverter()
+                .setProvider(bcProvider)
+                .getCertificate(holder)
 
             val ks = KeyStore.getInstance("PKCS12")
             ks.load(null, null)
@@ -276,5 +277,6 @@ class CertificateAuthorityManager(private val context: Context) {
         private const val CA_ALIAS = "netlens_ca"
         private val CA_STORE_PASSWORD = "netlens-local-ca".toCharArray()
         private val LEAF_PASSWORD = "leaf".toCharArray()
+        private val bcProvider = BouncyCastleProvider()
     }
 }

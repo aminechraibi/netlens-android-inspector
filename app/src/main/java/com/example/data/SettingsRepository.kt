@@ -1,12 +1,15 @@
 package com.example.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
 import com.example.model.CaptureMode
 import com.example.model.InspectorSettings
 import kotlinx.coroutines.flow.Flow
@@ -14,10 +17,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 import java.security.SecureRandom
-
-private val Context.dataStore by preferencesDataStore(name = "netlens_settings")
+import java.util.concurrent.ConcurrentHashMap
 
 class SettingsRepository(private val context: Context) {
+
+    private val dataStore: DataStore<Preferences> by lazy {
+        getOrCreateDataStore(context.applicationContext ?: context)
+    }
 
     private object Keys {
         val CAPTURE_MODE = stringPreferencesKey("capture_mode")
@@ -32,7 +38,7 @@ class SettingsRepository(private val context: Context) {
         val WEB_PASSCODE_PREVIEW = stringPreferencesKey("web_passcode_preview")
     }
 
-    val settingsFlow: Flow<InspectorSettings> = context.dataStore.data.map { prefs ->
+    val settingsFlow: Flow<InspectorSettings> = dataStore.data.map { prefs ->
         val mode = prefs[Keys.CAPTURE_MODE]?.let {
             runCatching { CaptureMode.valueOf(it) }.getOrNull()
         } ?: CaptureMode.INCLUDE_ONLY
@@ -62,11 +68,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setCaptureMode(mode: CaptureMode) {
-        context.dataStore.edit { it[Keys.CAPTURE_MODE] = mode.name }
+        dataStore.edit { it[Keys.CAPTURE_MODE] = mode.name }
     }
 
     suspend fun toggleSelectedPackage(packageName: String) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[Keys.SELECTED_PACKAGES]?.toMutableSet() ?: mutableSetOf()
             if (!current.add(packageName)) {
                 current.remove(packageName)
@@ -76,7 +82,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setPackageEnabled(packageName: String, enabled: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[Keys.SELECTED_PACKAGES]?.toMutableSet() ?: mutableSetOf()
             if (enabled) current.add(packageName) else current.remove(packageName)
             prefs[Keys.SELECTED_PACKAGES] = current
@@ -84,27 +90,27 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setSelectedPackages(packages: Set<String>) {
-        context.dataStore.edit { it[Keys.SELECTED_PACKAGES] = packages }
+        dataStore.edit { it[Keys.SELECTED_PACKAGES] = packages }
     }
 
     suspend fun setCaptureNoAppTraffic(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.CAPTURE_NO_APP] = enabled }
+        dataStore.edit { it[Keys.CAPTURE_NO_APP] = enabled }
     }
 
     suspend fun setDarkTheme(dark: Boolean) {
-        context.dataStore.edit { it[Keys.DARK_THEME] = dark }
+        dataStore.edit { it[Keys.DARK_THEME] = dark }
     }
 
     suspend fun setTlsMitmEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.TLS_MITM_ENABLED] = enabled }
+        dataStore.edit { it[Keys.TLS_MITM_ENABLED] = enabled }
     }
 
     suspend fun setRedactCredentials(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.REDACT_CREDENTIALS] = enabled }
+        dataStore.edit { it[Keys.REDACT_CREDENTIALS] = enabled }
     }
 
     suspend fun setWebServerPort(port: Int) {
-        context.dataStore.edit { it[Keys.WEB_PORT] = port.coerceIn(1024, 65535) }
+        dataStore.edit { it[Keys.WEB_PORT] = port.coerceIn(1024, 65535) }
     }
 
     suspend fun setWebPasscode(passcode: String) {
@@ -112,7 +118,7 @@ class SettingsRepository(private val context: Context) {
         require(trimmed.length >= 6) { "Passcode must be at least 6 characters" }
         val salt = generateSalt()
         val hash = hashPasscode(trimmed, salt)
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[Keys.WEB_PASSCODE_SALT] = salt
             prefs[Keys.WEB_PASSCODE_HASH] = hash
             // Masked preview only for local UI hint; server verifies solely via salted hash
@@ -133,8 +139,22 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
+        private const val DATASTORE_NAME = "netlens_settings"
         private const val PASSCODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789abcdefghjkmnpqrstuvwxyz"
         private val random = SecureRandom()
+        private val storesByFile = ConcurrentHashMap<String, DataStore<Preferences>>()
+
+        private fun getOrCreateDataStore(appContext: Context): DataStore<Preferences> {
+            val targetFile = appContext.preferencesDataStoreFile(DATASTORE_NAME)
+            val key = runCatching { targetFile.canonicalPath }.getOrDefault(targetFile.absolutePath)
+            return storesByFile.getOrPut(key) {
+                synchronized(storesByFile) {
+                    storesByFile[key] ?: PreferenceDataStoreFactory.create(
+                        produceFile = { targetFile }
+                    )
+                }
+            }
+        }
 
         fun generateRandomPasscode(length: Int = 12): String {
             return buildString(length) {
