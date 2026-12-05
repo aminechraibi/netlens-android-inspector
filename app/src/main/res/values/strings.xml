@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">NetLens</string>
+    <string name="vpn_channel_name">Packet Capture Service</string>
+    <string name="vpn_channel_desc">Displays active VPN capture status and controls</string>
+    <string name="web_channel_name">LAN Web Dashboard</string>
+    <string name="web_channel_desc">Displays embedded web server URL and active status</string>
+    <string name="vpn_notification_title">NetLens Capture Active</string>
+    <string name="vpn_notification_text">Inspecting traffic locally on device</string>
+    <string name="web_notification_title">NetLens Web Dashboard</string>
+    <string name="action_stop_capture">Stop Capture</string>
+    <string name="action_stop_web">Stop Server</string>
+</resources>

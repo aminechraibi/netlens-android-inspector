@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetLens LAN Inspector</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #111b2e;
+      --surface2: #17233b;
+      --border: #233354;
+      --text: #e6eefb;
+      --muted: #8ea2c4;
+      --cyan: #00e5ff;
+      --emerald: #00e676;
+      --amber: #ffab40;
+      --rose: #ff5277;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+    }
+    .hidden { display: none !important; }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 20px;
+      color: var(--cyan);
+    }
+    .sub { color: var(--muted); font-size: 13px; margin: 6px 0 18px; }
+    input, select, button {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      padding: 9px 12px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--cyan); }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity .15s, border-color .15s;
+    }
+    button:hover { opacity: 0.9; border-color: var(--cyan); }
+    .btn-primary {
+      background: linear-gradient(135deg, #00c4db, #00e676);
+      color: #04131c;
+      border: none;
+    }
+    .btn-danger { border-color: rgba(255,82,119,0.5); color: var(--rose); }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      padding: 16px 20px 8px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat-value { font-size: 20px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+    .proto-bars {
+      margin: 0 20px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .bar-track {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface2);
+      margin-top: 8px;
+    }
+    .bar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 20px 12px;
+      align-items: center;
+    }
+    .filter-bar input { flex: 1; min-width: 220px; }
+    .main-split {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      padding: 0 20px 24px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .main-split { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .table-wrap { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(35,51,84,0.6);
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    tr.flow-row { cursor: pointer; }
+    tr.flow-row:hover { background: rgba(0,229,255,0.06); }
+    tr.flow-row.selected { background: rgba(0,229,255,0.14); }
+    .mono { font-family: var(--mono); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      background: rgba(0,229,255,0.14);
+      color: var(--cyan);
+    }
+    .badge.warn { background: rgba(255,171,64,0.16); color: var(--amber); }
+    .badge.ok { background: rgba(0,230,118,0.14); color: var(--emerald); }
+    .badge.err { background: rgba(255,82,119,0.16); color: var(--rose); }
+    .detail-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 8px;
+      background: transparent;
+    }
+    .tab-btn.active { background: rgba(0,229,255,0.16); color: var(--cyan); border-color: var(--cyan); }
+    .detail-body {
+      padding: 14px 16px;
+      max-height: 62vh;
+      overflow-y: auto;
+      font-size: 12.5px;
+    }
+    pre {
+      margin: 0;
+      background: #080d18;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cfe3ff;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .kv-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(35,51,84,0.55);
+    }
+    .kv-k { color: var(--muted); font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+    .kv-v { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+    .error-msg { color: var(--rose); font-size: 12.5px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">NetLens LAN Dashboard</div>
+      <div class="sub">Enter the passcode shown in the NetLens app on your Android device to inspect live traffic remotely.</div>
+      <form id="loginForm">
+        <input id="passcodeInput" type="password" placeholder="LAN Access Passcode" autocomplete="current-password" style="width:100%;margin-bottom:12px;" required />
+        <button type="submit" class="btn-primary" style="width:100%;">Unlock Dashboard</button>
+      </form>
+      <div id="loginError" class="error-msg hidden"></div>
+    </div>
+  </div>
+
+  <div id="appView" class="hidden">
+    <div class="topbar">
+      <div class="brand">NetLens <span class="pill"><span id="vpnDot" class="dot"></span><span id="vpnLabel">Capture Idle</span></span></div>
+      <div class="toolbar-actions">
+        <button id="btnStart" class="btn-primary">Start Capture</button>
+        <button id="btnStop" class="btn-danger">Stop</button>
+        <button id="btnClear">Clear</button>
+        <button id="btnExportPcap">PCAP</button>
+        <button id="btnExportHar">HAR</button>
+        <button id="btnExportJson">JSON</button>
+        <button id="btnLogout">Lock</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Captured Flows</div><div id="statFlows" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Data Sent</div><div id="statSent" class="stat-value">0 B</div></div>
+      <div class="stat-card"><div class="stat-label">Data Received</div><div id="statRecv" class="stat-value">0 B</div></div>
+      <div class="stat-card"><div class="stat-label">TLS Decrypted / Opaque</div><div id="statTls" class="stat-value">0 / 0</div></div>
+    </div>
+
+    <div class="proto-bars">
+      <div class="stat-label">Protocol Distribution</div>
+      <div id="protoTrack" class="bar-track"></div>
+      <div id="protoLegend" class="bar-legend"></div>
+    </div>
+
+    <div class="filter-bar">
+      <input id="searchInput" type="search" placeholder="Search host, URL, app, IP, MQTT topic, DNS query..." />
+      <select id="protoFilter">
+        <option value="">All Protocols</option>
+        <option value="HTTP_1_1">HTTP/1.1</option>
+        <option value="HTTP_2">HTTP/2</option>
+        <option value="HTTPS">HTTPS</option>
+        <option value="WS">WS</option>
+        <option value="WSS">WSS</option>
+        <option value="TCP">TCP</option>
+        <option value="UDP">UDP</option>
+        <option value="DNS">DNS</option>
+        <option value="MQTT">MQTT</option>
+      </select>
+      <select id="statusFilter">
+        <option value="">All Status</option>
+        <option value="2xx">2xx Success</option>
+        <option value="3xx">3xx Redirect</option>
+        <option value="4xx">4xx Client Error</option>
+        <option value="5xx">5xx Server Error</option>
+        <option value="OPAQUE">Encrypted / Unsupported</option>
+      </select>
+      <button id="btnRefresh">Refresh</button>
+    </div>
+
+    <div class="main-split">
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Proto</th>
+                <th>App</th>
+                <th>Host / Endpoint</th>
+                <th>Summary</th>
+                <th>Size</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="flowTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="detail-header">
+          <div id="detailTitle" style="font-weight:700;">Select a flow to inspect</div>
+          <div id="detailSubtitle" class="sub" style="margin:4px 0 0;">Overview, headers, JSON, hex dump, WebSocket frames, DNS &amp; MQTT</div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="overview">Overview</button>
+          <button class="tab-btn" data-tab="headers">Headers</button>
+          <button class="tab-btn" data-tab="body">Body / JSON</button>
+          <button class="tab-btn" data-tab="hex">Hex</button>
+          <button class="tab-btn" data-tab="frames">WS / MQTT / DNS</button>
+        </div>
+        <div id="detailBody" class="detail-body">
+          <div class="sub">No flow selected.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      let authToken = null;
+      let selectedFlowId = null;
+      let selectedDetail = null;
+      let activeTab = "overview";
+      let sse = null;
+
+      const protoColors = ["#00e5ff", "#00e676", "#ffab40", "#7c8cff", "#ff5277", "#26c6da", "#ab47bc", "#ffd54f"];
+      const el = (id) => document.getElementById(id);
+
+      function formatBytes(n) {
+        if (!n || n <= 0) return "0 B";
+        const units = ["B", "KB", "MB", "GB"];
+        let i = 0, v = n;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        return (i === 0 ? v : v.toFixed(1)) + " " + units[i];
+      }
+
+      async function apiFetch(url, opts = {}) {
+        const headers = Object.assign({ "X-Requested-With": "NetLensDashboard" }, opts.headers || {});
+        if (authToken) headers["Authorization"] = "Bearer " + authToken;
+        const res = await fetch(url, Object.assign({}, opts, { headers, credentials: "same-origin" }));
+        if (res.status === 401) {
+          showLogin();
+          throw new Error("Unauthorized");
+        }
+        return res;
+      }
+
+      function showLogin() {
+        authToken = null;
+        if (sse) { sse.close(); sse = null; }
+        el("appView").classList.add("hidden");
+        el("loginView").classList.remove("hidden");
+      }
+
+      function showApp() {
+        el("loginView").classList.add("hidden");
+        el("appView").classList.remove("hidden");
+        refreshAll();
+        connectSse();
+      }
+
+      function connectSse() {
+        if (sse) sse.close();
+        sse = new EventSource("/api/stream");
+        sse.addEventListener("update", () => refreshAll());
+      }
+
+      el("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        el("loginError").classList.add("hidden");
+        const passcode = el("passcodeInput").value;
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Requested-With": "NetLensDashboard" },
+            body: JSON.stringify({ passcode }),
+            credentials: "same-origin"
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            el("loginError").textContent = data.error || "Login failed";
+            el("loginError").classList.remove("hidden");
+            return;
+          }
+          authToken = data.token;
+          el("passcodeInput").value = "";
+          showApp();
+        } catch (err) {
+          el("loginError").textContent = "Connection error: " + err.message;
+          el("loginError").classList.remove("hidden");
+        }
+      });
+
+      async function refreshAll() {
+        try {
+          const [statsRes, flowsRes] = await Promise.all([
+            apiFetch("/api/stats"),
+            apiFetch("/api/flows?q=" + encodeURIComponent(el("searchInput").value) +
+              "&protocol=" + encodeURIComponent(el("protoFilter").value) +
+              "&status=" + encodeURIComponent(el("statusFilter").value))
+          ]);
+          const statsData = await statsRes.json();
+          const flows = await flowsRes.json();
+          renderStats(statsData);
+          renderFlows(flows);
+          if (selectedFlowId) {
+            loadDetail(selectedFlowId);
+          }
+        } catch (_) {}
+      }
+
+      function renderStats(data) {
+        const s = data.stats || {};
+        el("vpnDot").className = "dot" + (data.vpnRunning ? " live" : "");
+        el("vpnLabel").textContent = data.vpnRunning ? "Capture Active" : "Capture Idle";
+        el("statFlows").textContent = String(s.totalFlows || 0);
+        el("statSent").textContent = formatBytes(s.totalBytesSent || 0);
+        el("statRecv").textContent = formatBytes(s.totalBytesReceived || 0);
+        el("statTls").textContent = (s.decryptedCount || 0) + " / " + (s.encryptedOrOpaqueCount || 0);
+
+        const track = el("protoTrack");
+        const legend = el("protoLegend");
+        track.replaceChildren();
+        legend.replaceChildren();
+        const entries = Object.entries(s.protocolCounts || {});
+        const total = entries.reduce((acc, [, v]) => acc + v, 0) || 1;
+        entries.forEach(([k, v], idx) => {
+          const color = protoColors[idx % protoColors.length];
+          const seg = document.createElement("div");
+          seg.style.width = ((v / total) * 100).toFixed(2) + "%";
+          seg.style.background = color;
+          track.appendChild(seg);
+
+          const item = document.createElement("span");
+          item.textContent = k + ": " + v;
+          item.style.color = color;
+          legend.appendChild(item);
+        });
+      }
+
+      function renderFlows(flows) {
+        const tbody = el("flowTableBody");
+        tbody.replaceChildren();
+        if (!flows.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.textContent = "No matching flows captured yet.";
+          td.style.color = "#8ea2c4";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        flows.forEach((f) => {
+          const tr = document.createElement("tr");
+          tr.className = "flow-row" + (f.id === selectedFlowId ? " selected" : "");
+          tr.addEventListener("click", () => {
+            selectedFlowId = f.id;
+            loadDetail(f.id);
+            renderFlows(flows);
+          });
+
+          const tdProto = document.createElement("td");
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = f.protocol;
+          tdProto.appendChild(badge);
+
+          const tdApp = document.createElement("td");
+          tdApp.textContent = f.appName || "Unknown";
+
+          const tdHost = document.createElement("td");
+          tdHost.className = "mono";
+          tdHost.textContent = (f.host || f.destIp) + ":" + f.destPort;
+
+          const tdSum = document.createElement("td");
+          tdSum.textContent = (f.summary || "").slice(0, 64);
+
+          const tdSize = document.createElement("td");
+          tdSize.className = "mono";
+          tdSize.textContent = formatBytes((f.bytesSent || 0) + (f.bytesReceived || 0));
+
+          const tdState = document.createElement("td");
+          const stBadge = document.createElement("span");
+          const isErr = f.flowStatus === "ERROR" || f.flowStatus === "RESET";
+          const isOpaque = (f.inspectionStatus || "").includes("Encrypted") || (f.inspectionStatus || "").includes("Unsupported");
+          stBadge.className = "badge " + (isErr ? "err" : (isOpaque ? "warn" : "ok"));
+          stBadge.textContent = f.inspectionStatus;
+          tdState.appendChild(stBadge);
+
+          tr.append(tdProto, tdApp, tdHost, tdSum, tdSize, tdState);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadDetail(id) {
+        try {
+          const res = await apiFetch("/api/flows/" + id);
+          if (!res.ok) return;
+          selectedDetail = await res.json();
+          renderDetail();
+        } catch (_) {}
+      }
+
+      function renderDetail() {
+        const container = el("detailBody");
+        container.replaceChildren();
+        if (!selectedDetail || !selectedDetail.flow) {
+          const msg = document.createElement("div");
+          msg.className = "sub";
+          msg.textContent = "Select a flow to inspect.";
+          container.appendChild(msg);
+          return;
+        }
+        const f = selectedDetail.flow;
+        el("detailTitle").textContent = "[" + f.protocol + "] " + (f.host || f.destIp) + ":" + f.destPort;
+        el("detailSubtitle").textContent = f.appName + " • " + f.inspectionStatus + (f.inspectionNote ? " — " + f.inspectionNote : "");
+
+        if (activeTab === "overview") {
+          const pairs = [
+            ["Flow ID", "#" + f.id],
+            ["Application", f.appName + (f.packageName ? " (" + f.packageName + ")" : "")],
+            ["Endpoint", f.sourceIp + ":" + f.sourcePort + " -> " + f.destIp + ":" + f.destPort],
+            ["Protocol / Transport", f.protocol + " / " + f.transport],
+            ["Inspection Status", f.inspectionStatus],
+            ["Details", f.inspectionNote || "-"],
+            ["SNI / ALPN / TLS", (f.sni || "-") + " / " + (f.alpn || "-") + " / " + (f.tlsVersion || "-")],
+            ["Duration", f.durationMs + " ms"],
+            ["Traffic", formatBytes(f.bytesSent) + " sent / " + formatBytes(f.bytesReceived) + " recv"]
+          ];
+          pairs.forEach(([k, v]) => container.appendChild(makeKvRow(k, v)));
+        } else if (activeTab === "headers") {
+          if (!f.httpExchanges || !f.httpExchanges.length) {
+            container.appendChild(makeNote("No HTTP headers decoded for this flow."));
+            return;
+          }
+          f.httpExchanges.forEach((ex, i) => {
+            container.appendChild(makeSectionTitle("Exchange #" + (i + 1) + " — " + ex.method + " " + ex.path + " (" + (ex.statusCode || "-") + ")"));
+            Object.entries(ex.requestHeaders || {}).forEach(([k, v]) => container.appendChild(makeKvRow("REQ: " + k, v)));
+            Object.entries(ex.responseHeaders || {}).forEach(([k, v]) => container.appendChild(makeKvRow("RESP: " + k, v)));
+          });
+        } else if (activeTab === "body") {
+          if (!f.httpExchanges || !f.httpExchanges.length) {
+            container.appendChild(makeNote("No HTTP body decoded for this flow. Check Hex or WS/MQTT/DNS tab."));
+            return;
+          }
+          f.httpExchanges.forEach((ex, i) => {
+            if (ex.requestBodyText) {
+              container.appendChild(makeSectionTitle("Request Body #" + (i + 1)));
+              container.appendChild(makeFormattedPre(ex.requestBodyText));
+            }
+            if (ex.responseBodyText) {
+              container.appendChild(makeSectionTitle("Response Body #" + (i + 1)));
+              container.appendChild(makeFormattedPre(ex.responseBodyText));
+            }
+          });
+        } else if (activeTab === "hex") {
+          container.appendChild(makeSectionTitle("Combined Hex Dump"));
+          const pre = document.createElement("pre");
+          pre.textContent = selectedDetail.hexCombined || "(empty)";
+          container.appendChild(pre);
+        } else if (activeTab === "frames") {
+          if (f.webSocketFrames && f.webSocketFrames.length) {
+            container.appendChild(makeSectionTitle("WebSocket Frames (" + f.webSocketFrames.length + ")"));
+            f.webSocketFrames.forEach((ws) => {
+              container.appendChild(makeKvRow(ws.direction + " • " + ws.opcodeName, ws.payloadText));
+            });
+          }
+          if (f.dnsInfo) {
+            container.appendChild(makeSectionTitle("DNS Dissection (TxID #" + f.dnsInfo.transactionId + ", " + f.dnsInfo.rcode + ")"));
+            (f.dnsInfo.questions || []).forEach((q) => container.appendChild(makeKvRow("Question " + q.type, q.name)));
+            (f.dnsInfo.answers || []).forEach((a) => container.appendChild(makeKvRow("Answer " + a.type + " (TTL " + a.ttl + ")", a.name + " -> " + a.data)));
+          }
+          if (f.mqttPackets && f.mqttPackets.length) {
+            container.appendChild(makeSectionTitle("MQTT Packets (" + f.mqttPackets.length + ")"));
+            f.mqttPackets.forEach((m) => container.appendChild(makeKvRow(m.packetType + (m.topic ? " [" + m.topic + "]" : ""), m.payloadPreview)));
+          }
+          if ((!f.webSocketFrames || !f.webSocketFrames.length) && !f.dnsInfo && (!f.mqttPackets || !f.mqttPackets.length)) {
+            container.appendChild(makeNote("No WebSocket frames, DNS records, or MQTT packets in this flow."));
+          }
+        }
+      }
+
+      function makeKvRow(k, v) {
+        const row = document.createElement("div");
+        row.className = "kv-row";
+        const dk = document.createElement("div");
+        dk.className = "kv-k";
+        dk.textContent = k;
+        const dv = document.createElement("div");
+        dv.className = "kv-v";
+        dv.textContent = String(v);
+        row.append(dk, dv);
+        return row;
+      }
+
+      function makeSectionTitle(title) {
+        const h = document.createElement("div");
+        h.style.cssText = "font-weight:700;color:#00e5ff;margin:10px 0 6px;";
+        h.textContent = title;
+        return h;
+      }
+
+      function makeNote(text) {
+        const d = document.createElement("div");
+        d.className = "sub";
+        d.textContent = text;
+        return d;
+      }
+
+      function makeFormattedPre(raw) {
+        const pre = document.createElement("pre");
+        try {
+          const parsed = JSON.parse(raw);
+          pre.textContent = JSON.stringify(parsed, null, 2);
+        } catch (_) {
+          pre.textContent = raw;
+        }
+        return pre;
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeTab = btn.dataset.tab;
+          renderDetail();
+        });
+      });
+
+      el("searchInput").addEventListener("input", refreshAll);
+      el("protoFilter").addEventListener("change", refreshAll);
+      el("statusFilter").addEventListener("change", refreshAll);
+      el("btnRefresh").addEventListener("click", refreshAll);
+      el("btnStart").addEventListener("click", async () => {
+        const res = await apiFetch("/api/capture/start", { method: "POST" });
+        if (!res.ok) {
+          const d = await res.json();
+          alert(d.error || "Unable to start capture");
+        }
+        refreshAll();
+      });
+      el("btnStop").addEventListener("click", async () => { await apiFetch("/api/capture/stop", { method: "POST" }); refreshAll(); });
+      el("btnClear").addEventListener("click", async () => {
+        await apiFetch("/api/capture/clear", { method: "POST" });
+        selectedFlowId = null;
+        selectedDetail = null;
+        renderDetail();
+        refreshAll();
+      });
+      el("btnExportPcap").addEventListener("click", () => window.location.assign("/api/export/pcap"));
+      el("btnExportHar").addEventListener("click", () => window.location.assign("/api/export/har"));
+      el("btnExportJson").addEventListener("click", () => window.location.assign("/api/export/json"));
+      el("btnLogout").addEventListener("click", async () => {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+        showLogin();
+      });
+
+      // Check existing HttpOnly cookie session
+      fetch("/api/health", { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((d) => { if (d.authenticated) showApp(); })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

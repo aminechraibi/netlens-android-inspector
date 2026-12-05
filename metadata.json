@@ -1,0 +1,6 @@
+{
+  "name": "NetLens",
+  "description": "Native Android VpnService network inspector with per-app capture, protocol decoding (HTTP/1.1, HTTP/2, HTTPS, WS, WSS, TCP, UDP, DNS, MQTT), local TLS inspection, and an authenticated LAN web dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
