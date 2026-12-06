@@ -41,7 +41,8 @@ class WebDashboardService : Service() {
                 context = applicationContext,
                 scope = serviceScope,
                 flowRepository = app.flowRepository,
-                settingsRepository = app.settingsRepository
+                settingsRepository = app.settingsRepository,
+                appInventoryProvider = app.appInventoryProvider
             )
             server = web
             web.start(port)

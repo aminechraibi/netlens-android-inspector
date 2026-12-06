@@ -73,6 +73,7 @@ import com.example.model.CapturedFlow
 import com.example.model.FlowFilter
 import com.example.model.FlowStatus
 import com.example.model.ProtocolType
+import com.example.ui.components.AppIconAvatar
 import com.example.ui.components.InspectionBadge
 import com.example.ui.components.ProtocolPill
 import com.example.ui.components.formatBytes
@@ -102,6 +103,8 @@ fun TrafficScreen(
     onSelectFlow: (Long) -> Unit,
     onOpenApps: () -> Unit,
     onOpenSettings: () -> Unit,
+    activeAppLabel: String? = null,
+    onClearAppFilter: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showAdvancedFilters by remember { mutableStateOf(false) }
@@ -256,10 +259,68 @@ fun TrafficScreen(
             }
         }
 
+        if (filter.packageName != null) {
+            val resolvedLabel = activeAppLabel ?: if (filter.packageName.isEmpty()) "System / No-App" else filter.packageName
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .testTag("active_app_filter_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        AppIconAvatar(
+                            packageName = filter.packageName,
+                            appName = resolvedLabel,
+                            size = 24.dp
+                        )
+                        Text(
+                            text = "App: $resolvedLabel • ${flows.size} ${if (flows.size == 1) "request" else "requests"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(
+                        onClick = onClearAppFilter,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("clear_app_filter_button")
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Clear app filter",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         if (flows.isEmpty()) {
             EmptyTrafficState(
                 vpnRunning = vpnRunning,
-                hasFilters = filter.query.isNotEmpty() || filter.protocols.isNotEmpty() || filter.statusBucket != null,
+                hasFilters = filter.query.isNotEmpty() ||
+                    filter.protocols.isNotEmpty() ||
+                    filter.statusBucket != null ||
+                    filter.packageName != null ||
+                    filter.onlyDecrypted,
                 selectedPackagesCount = selectedPackagesCount,
                 captureNoAppTraffic = captureNoAppTraffic,
                 onToggleVpn = onToggleVpn,
@@ -508,6 +569,11 @@ private fun FlowListCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     ProtocolPill(protocol = flow.protocol)
+                    AppIconAvatar(
+                        packageName = flow.packageName,
+                        appName = flow.appName,
+                        size = 20.dp
+                    )
                     Text(
                         text = flow.appName,
                         style = MaterialTheme.typography.labelMedium,

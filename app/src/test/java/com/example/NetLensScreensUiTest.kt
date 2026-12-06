@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -106,17 +107,20 @@ class NetLensScreensUiTest {
 
         composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("no_app_card"))
         composeTestRule.onNodeWithTag("no_app_capture_switch").assertIsOff()
-        composeTestRule.onNodeWithTag("app_switch_com.example.browser").assertIsOff()
-        composeTestRule.onNodeWithTag("app_switch_com.example.chat").assertIsOff()
-
         composeTestRule.onNodeWithTag("no_app_capture_switch").performClick()
         assertTrue(noAppValue)
 
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("app_switch_com.example.browser"))
+        composeTestRule.onNodeWithTag("app_switch_com.example.browser").assertIsOff()
         composeTestRule.onNodeWithTag("app_switch_com.example.browser").performClick()
         assertEquals("com.example.browser" to true, toggledPackages.last())
 
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("app_switch_com.example.chat"))
+        composeTestRule.onNodeWithTag("app_switch_com.example.chat").assertIsOff()
+
         composeTestRule.onNodeWithTag("apps_search_input").performTextInput("Chat")
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("app_switch_com.example.chat"))
         composeTestRule.onNodeWithTag("app_switch_com.example.chat").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Sample Browser").assertCountEquals(0)
 
@@ -124,6 +128,46 @@ class NetLensScreensUiTest {
         assertEquals(true, setAllValue)
         composeTestRule.onNodeWithTag("apps_disable_all_button").performClick()
         assertEquals(false, setAllValue)
+    }
+
+    @Test
+    fun `apps screen renders app icons filters enabled apps and triggers request inspection`() {
+        val sampleApps = listOf(
+            AppInfo("com.example.browser", "Sample Browser", 10101),
+            AppInfo("com.example.chat", "Chat App", 10102)
+        )
+        var inspectedPkg: String? = null
+
+        composeTestRule.setContent {
+            NetLensTheme {
+                AppsScreen(
+                    apps = sampleApps,
+                    enabledPackages = setOf("com.example.browser"),
+                    captureNoAppTraffic = false,
+                    onTogglePackage = { _, _ -> },
+                    onToggleNoAppTraffic = {},
+                    onSetAllPackages = {},
+                    onRefreshApps = {},
+                    appFlowCounts = mapOf("com.example.browser" to 3),
+                    noAppFlowCount = 0,
+                    onInspectApp = { inspectedPkg = it }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("app_card_com.example.browser"))
+        composeTestRule.onNodeWithContentDescription("Sample Browser icon").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("view_app_requests_com.example.browser"))
+        composeTestRule.onNodeWithText("3 captured requests").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("apps_filter_enabled").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("Chat App").assertCountEquals(0)
+
+        composeTestRule.onNodeWithTag("apps_switch_list").performScrollToNode(hasTestTag("view_app_requests_com.example.browser"))
+        composeTestRule.onNodeWithTag("view_app_requests_com.example.browser").performClick()
+        assertEquals("com.example.browser", inspectedPkg)
     }
 
     @Test
@@ -195,8 +239,48 @@ class NetLensScreensUiTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Apps: 2 enabled + No-App").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("traffic_flow_list").performScrollToNode(hasTestTag("flow_card_42"))
         composeTestRule.onNodeWithTag("flow_card_42").assertIsDisplayed().performClick()
         assertEquals(42L, selectedFlow)
+    }
+
+    @Test
+    fun `traffic screen displays active app filter banner and clears filter`() {
+        var clearedAppFilter = false
+        composeTestRule.setContent {
+            NetLensTheme {
+                TrafficScreen(
+                    flows = emptyList(),
+                    stats = CaptureStats(),
+                    filter = FlowFilter(packageName = "com.example.browser"),
+                    selectedPackagesCount = 1,
+                    captureNoAppTraffic = false,
+                    vpnRunning = false,
+                    vpnError = null,
+                    webServerRunning = false,
+                    webServerUrl = null,
+                    selectedFlowId = null,
+                    onToggleVpn = {},
+                    onClearCaptures = {},
+                    onQueryChange = {},
+                    onToggleProtocol = {},
+                    onSelectStatusBucket = {},
+                    onToggleDecryptedOnly = {},
+                    onClearFilters = {},
+                    onSelectFlow = {},
+                    onOpenApps = {},
+                    onOpenSettings = {},
+                    activeAppLabel = "Sample Browser",
+                    onClearAppFilter = { clearedAppFilter = true }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("active_app_filter_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithText("App: Sample Browser • 0 requests").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("clear_app_filter_button").performClick()
+        assertTrue(clearedAppFilter)
     }
 
     @Test
@@ -278,23 +362,23 @@ class NetLensScreensUiTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithText("realtime.chat.io").onFirst().assertIsDisplayed()
-        composeTestRule.onNodeWithText("203.0.113.10:443").assertIsDisplayed()
+        composeTestRule.onNodeWithText("203.0.113.10:443").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("detail_tab_1").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Bearer [REDACTED]").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bearer [REDACTED]").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("detail_tab_2").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("JSON (Formatted)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("JSON (Formatted)").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("detail_tab_3").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Client → Server").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Client → Server").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("detail_tab_4").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("WebSocket Frames (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("WebSocket Frames (1)").performScrollTo().assertIsDisplayed()
     }
 
     @Test

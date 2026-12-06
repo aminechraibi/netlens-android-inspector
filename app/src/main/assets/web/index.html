@@ -67,15 +67,16 @@
     button {
       cursor: pointer;
       font-weight: 600;
-      transition: opacity .15s, border-color .15s;
+      transition: opacity .15s, border-color .15s, background .15s;
     }
-    button:hover { opacity: 0.9; border-color: var(--cyan); }
+    button:hover { opacity: 0.92; border-color: var(--cyan); }
     .btn-primary {
       background: linear-gradient(135deg, #00c4db, #00e676);
       color: #04131c;
       border: none;
     }
     .btn-danger { border-color: rgba(255,82,119,0.5); color: var(--rose); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -117,12 +118,186 @@
     }
     .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .stat-value { font-size: 20px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
-    .proto-bars {
+    .proto-bars, .apps-bar {
       margin: 0 20px 12px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
+    }
+    .apps-bar-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .enabled-apps-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .app-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .app-chip.active {
+      background: rgba(0,229,255,0.14);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .app-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: var(--muted);
+    }
+    .app-chip.active .app-count {
+      background: rgba(0,229,255,0.22);
+      color: var(--cyan);
+    }
+    .app-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .app-avatar.lg {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      font-size: 14px;
+    }
+    .app-avatar.sm {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      font-size: 10px;
+    }
+    .apps-drawer {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .apps-drawer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .apps-drawer-controls input { flex: 1; min-width: 200px; }
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .app-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .app-card.enabled {
+      border-color: rgba(0,229,255,0.55);
+      background: rgba(0,229,255,0.06);
+    }
+    .app-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .app-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .app-name {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-pkg {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #273759;
+      border-radius: 999px;
+      transition: .2s;
+      border: 1px solid var(--border);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      bottom: 2px;
+      background: #e6eefb;
+      border-radius: 50%;
+      transition: .2s;
+    }
+    .switch input:checked + .slider {
+      background: rgba(0,230,118,0.35);
+      border-color: var(--emerald);
+    }
+    .switch input:checked + .slider:before {
+      transform: translateX(18px);
+      background: var(--emerald);
     }
     .bar-track {
       display: flex;
@@ -184,6 +359,14 @@
     tr.flow-row { cursor: pointer; }
     tr.flow-row:hover { background: rgba(0,229,255,0.06); }
     tr.flow-row.selected { background: rgba(0,229,255,0.14); }
+    .app-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .mono { font-family: var(--mono); }
     .badge {
       display: inline-block;
@@ -288,8 +471,33 @@
       <div id="protoLegend" class="bar-legend"></div>
     </div>
 
+    <div class="apps-bar">
+      <div class="apps-bar-head">
+        <div>
+          <div class="stat-label" id="appsBarTitle">Enabled Apps &amp; Per-App Inspection</div>
+          <div id="appsBarSub" style="font-size:12px;color:var(--muted);margin-top:2px;">Click an enabled app below to filter and inspect its requests</div>
+        </div>
+        <button id="btnToggleApps" class="btn-sm">Manage All Apps</button>
+      </div>
+      <div id="enabledAppsStrip" class="enabled-apps-strip"></div>
+
+      <div id="appsDrawer" class="apps-drawer hidden">
+        <div class="apps-drawer-controls">
+          <input id="appSearchInput" type="search" placeholder="Search apps or package name..." />
+          <label class="pill" style="cursor:pointer;">
+            <input id="appEnabledOnlyChk" type="checkbox" style="margin:0;" />
+            <span>Enabled Only</span>
+          </label>
+        </div>
+        <div id="appsGrid" class="apps-grid"></div>
+      </div>
+    </div>
+
     <div class="filter-bar">
       <input id="searchInput" type="search" placeholder="Search host, URL, app, IP, MQTT topic, DNS query..." />
+      <select id="appFilter">
+        <option value="">All Apps</option>
+      </select>
       <select id="protoFilter">
         <option value="">All Protocols</option>
         <option value="HTTP_1_1">HTTP/1.1</option>
@@ -358,8 +566,12 @@
       let selectedDetail = null;
       let activeTab = "overview";
       let sse = null;
+      let selectedPackage = "";
+      let appsState = { captureNoAppTraffic: false, noAppFlowCount: 0, noAppBytes: 0, enabledCount: 0, apps: [] };
+      let appsByPkg = Object.create(null);
 
       const protoColors = ["#00e5ff", "#00e676", "#ffab40", "#7c8cff", "#ff5277", "#26c6da", "#ab47bc", "#ffd54f"];
+      const avatarColors = ["#0284c7", "#059669", "#7c3aed", "#d97706", "#e11d48", "#0d9488"];
       const el = (id) => document.getElementById(id);
 
       function formatBytes(n) {
@@ -368,6 +580,31 @@
         let i = 0, v = n;
         while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
         return (i === 0 ? v : v.toFixed(1)) + " " + units[i];
+      }
+
+      function pickColor(key) {
+        let h = 0;
+        for (let i = 0; i < key.length; i++) h = ((h << 5) - h + key.charCodeAt(i)) | 0;
+        return avatarColors[Math.abs(h) % avatarColors.length];
+      }
+
+      function makeAvatar(pkg, appName, sizeClass) {
+        const meta = pkg ? appsByPkg[pkg] : null;
+        if (meta && meta.iconDataUrl) {
+          const img = document.createElement("img");
+          img.className = "app-avatar " + (sizeClass || "");
+          img.src = meta.iconDataUrl;
+          img.alt = (appName || pkg) + " icon";
+          return img;
+        }
+        const badge = document.createElement("span");
+        badge.className = "app-avatar " + (sizeClass || "");
+        const color = pkg ? pickColor(pkg) : "#00e5ff";
+        badge.style.background = color + "26";
+        badge.style.color = color;
+        badge.style.borderColor = color + "66";
+        badge.textContent = pkg ? ((appName || pkg).trim().charAt(0).toUpperCase() || "A") : "SYS";
+        return badge;
       }
 
       async function apiFetch(url, opts = {}) {
@@ -427,22 +664,242 @@
         }
       });
 
-      async function refreshAll() {
+      function selectPackageFilter(pkg, autoSelectFirst) {
+        selectedPackage = pkg || "";
+        el("appFilter").value = selectedPackage;
+        refreshFlowsOnly(Boolean(autoSelectFirst));
+        renderApps();
+      }
+
+      async function toggleAppCapture(opts) {
         try {
-          const [statsRes, flowsRes] = await Promise.all([
-            apiFetch("/api/stats"),
-            apiFetch("/api/flows?q=" + encodeURIComponent(el("searchInput").value) +
-              "&protocol=" + encodeURIComponent(el("protoFilter").value) +
-              "&status=" + encodeURIComponent(el("statusFilter").value))
-          ]);
-          const statsData = await statsRes.json();
+          await apiFetch("/api/apps/toggle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(opts)
+          });
+          await refreshAll();
+        } catch (_) {}
+      }
+
+      async function refreshFlowsOnly(autoSelectFirst) {
+        try {
+          const flowsRes = await apiFetch(
+            "/api/flows?q=" + encodeURIComponent(el("searchInput").value) +
+            "&protocol=" + encodeURIComponent(el("protoFilter").value) +
+            "&status=" + encodeURIComponent(el("statusFilter").value) +
+            "&package=" + encodeURIComponent(selectedPackage)
+          );
           const flows = await flowsRes.json();
-          renderStats(statsData);
+          if (autoSelectFirst) {
+            selectedFlowId = flows.length ? flows[0].id : null;
+            if (!selectedFlowId) {
+              selectedDetail = null;
+              renderDetail();
+            }
+          }
           renderFlows(flows);
           if (selectedFlowId) {
             loadDetail(selectedFlowId);
           }
         } catch (_) {}
+      }
+
+      async function refreshAll() {
+        try {
+          const [statsRes, appsRes, flowsRes] = await Promise.all([
+            apiFetch("/api/stats"),
+            apiFetch("/api/apps"),
+            apiFetch(
+              "/api/flows?q=" + encodeURIComponent(el("searchInput").value) +
+              "&protocol=" + encodeURIComponent(el("protoFilter").value) +
+              "&status=" + encodeURIComponent(el("statusFilter").value) +
+              "&package=" + encodeURIComponent(selectedPackage)
+            )
+          ]);
+          const statsData = await statsRes.json();
+          appsState = await appsRes.json();
+          appsByPkg = Object.create(null);
+          (appsState.apps || []).forEach((a) => { appsByPkg[a.packageName] = a; });
+
+          const flows = await flowsRes.json();
+          renderStats(statsData);
+          renderApps();
+          renderFlows(flows);
+          if (selectedFlowId) {
+            loadDetail(selectedFlowId);
+          }
+        } catch (_) {}
+      }
+
+      function renderApps() {
+        const allApps = appsState.apps || [];
+        const enabledApps = allApps.filter((a) => a.enabled || a.flowCount > 0);
+        const totalFlows = (appsState.noAppFlowCount || 0) + allApps.reduce((acc, a) => acc + (a.flowCount || 0), 0);
+
+        el("appsBarTitle").textContent = "Enabled Apps (" + (appsState.enabledCount || 0) + " of " + allApps.length + ")";
+
+        // Populate App <select> dropdown in filter bar
+        const select = el("appFilter");
+        select.replaceChildren();
+        const optAll = document.createElement("option");
+        optAll.value = "";
+        optAll.textContent = "All Apps (" + totalFlows + ")";
+        select.appendChild(optAll);
+
+        if (appsState.captureNoAppTraffic || appsState.noAppFlowCount > 0) {
+          const optSys = document.createElement("option");
+          optSys.value = "__NO_APP__";
+          optSys.textContent = "System / No-App (" + (appsState.noAppFlowCount || 0) + ")";
+          select.appendChild(optSys);
+        }
+        allApps.forEach((a) => {
+          if (a.enabled || a.flowCount > 0 || a.packageName === selectedPackage) {
+            const opt = document.createElement("option");
+            opt.value = a.packageName;
+            opt.textContent = a.appName + " (" + a.flowCount + ")";
+            select.appendChild(opt);
+          }
+        });
+        select.value = selectedPackage;
+
+        // Enabled Apps quick-inspect chips strip
+        const strip = el("enabledAppsStrip");
+        strip.replaceChildren();
+
+        const allChip = document.createElement("button");
+        allChip.className = "app-chip" + (selectedPackage === "" ? " active" : "");
+        allChip.textContent = "All Apps";
+        const allBadge = document.createElement("span");
+        allBadge.className = "app-count";
+        allBadge.textContent = String(totalFlows);
+        allChip.appendChild(allBadge);
+        allChip.addEventListener("click", () => selectPackageFilter("", false));
+        strip.appendChild(allChip);
+
+        if (appsState.captureNoAppTraffic || appsState.noAppFlowCount > 0 || selectedPackage === "__NO_APP__") {
+          const sysChip = document.createElement("button");
+          sysChip.className = "app-chip" + (selectedPackage === "__NO_APP__" ? " active" : "");
+          sysChip.appendChild(makeAvatar("", "System", ""));
+          const lbl = document.createElement("span");
+          lbl.textContent = "No-App / System";
+          const cnt = document.createElement("span");
+          cnt.className = "app-count";
+          cnt.textContent = String(appsState.noAppFlowCount || 0);
+          sysChip.append(lbl, cnt);
+          sysChip.addEventListener("click", () => selectPackageFilter("__NO_APP__", true));
+          strip.appendChild(sysChip);
+        }
+
+        if (!enabledApps.length && !appsState.captureNoAppTraffic) {
+          const hint = document.createElement("span");
+          hint.style.cssText = "color:var(--muted);font-size:12px;";
+          hint.textContent = "No apps enabled yet — click Manage All Apps to toggle capture switches.";
+          strip.appendChild(hint);
+        } else {
+          enabledApps.forEach((app) => {
+            const chip = document.createElement("button");
+            chip.className = "app-chip" + (selectedPackage === app.packageName ? " active" : "");
+            chip.title = app.packageName;
+            chip.appendChild(makeAvatar(app.packageName, app.appName, ""));
+            const lbl = document.createElement("span");
+            lbl.textContent = app.appName;
+            const cnt = document.createElement("span");
+            cnt.className = "app-count";
+            cnt.textContent = String(app.flowCount || 0);
+            chip.append(lbl, cnt);
+            chip.addEventListener("click", () => selectPackageFilter(app.packageName, true));
+            strip.appendChild(chip);
+          });
+        }
+
+        // Apps Drawer grid
+        const drawer = el("appsDrawer");
+        if (drawer.classList.contains("hidden")) return;
+        const grid = el("appsGrid");
+        grid.replaceChildren();
+        const q = el("appSearchInput").value.trim().toLowerCase();
+        const enabledOnly = el("appEnabledOnlyChk").checked;
+
+        if (!enabledOnly || appsState.captureNoAppTraffic || appsState.noAppFlowCount > 0) {
+          grid.appendChild(buildAppCard({
+            isNoApp: true,
+            packageName: "",
+            appName: "Requests From No App (System)",
+            subText: "Kernel, netd DNS, unresolved UIDs",
+            enabled: !!appsState.captureNoAppTraffic,
+            flowCount: appsState.noAppFlowCount || 0,
+            totalBytes: appsState.noAppBytes || 0
+          }));
+        }
+
+        allApps
+          .filter((a) => (!enabledOnly || a.enabled) && (!q || a.appName.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)))
+          .forEach((a) => {
+            grid.appendChild(buildAppCard({
+              isNoApp: false,
+              packageName: a.packageName,
+              appName: a.appName,
+              subText: a.packageName + (a.uid >= 0 ? " • UID " + a.uid : ""),
+              enabled: !!a.enabled,
+              flowCount: a.flowCount || 0,
+              totalBytes: a.totalBytes || 0
+            }));
+          });
+      }
+
+      function buildAppCard(item) {
+        const card = document.createElement("div");
+        card.className = "app-card" + (item.enabled ? " enabled" : "");
+
+        const top = document.createElement("div");
+        top.className = "app-card-top";
+
+        const meta = document.createElement("div");
+        meta.className = "app-card-meta";
+        meta.appendChild(makeAvatar(item.packageName, item.appName, "lg"));
+
+        const txt = document.createElement("div");
+        txt.style.minWidth = "0";
+        const name = document.createElement("div");
+        name.className = "app-name";
+        name.textContent = item.appName;
+        const pkg = document.createElement("div");
+        pkg.className = "app-pkg";
+        pkg.textContent = item.subText;
+        txt.append(name, pkg);
+        meta.appendChild(txt);
+
+        const swLabel = document.createElement("label");
+        swLabel.className = "switch";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = item.enabled;
+        chk.addEventListener("change", () => {
+          toggleAppCapture(item.isNoApp ? { noApp: true, enabled: chk.checked } : { packageName: item.packageName, enabled: chk.checked });
+        });
+        const slider = document.createElement("span");
+        slider.className = "slider";
+        swLabel.append(chk, slider);
+
+        top.append(meta, swLabel);
+
+        const actions = document.createElement("div");
+        actions.className = "app-card-actions";
+        const statsSpan = document.createElement("span");
+        statsSpan.className = "mono";
+        statsSpan.textContent = item.flowCount + " reqs • " + formatBytes(item.totalBytes);
+
+        const btnInspect = document.createElement("button");
+        btnInspect.className = "btn-sm";
+        btnInspect.textContent = "Inspect Requests";
+        btnInspect.addEventListener("click", () => {
+          selectPackageFilter(item.isNoApp ? "__NO_APP__" : item.packageName, true);
+        });
+        actions.append(statsSpan, btnInspect);
+
+        card.append(top, actions);
+        return card;
       }
 
       function renderStats(data) {
@@ -481,7 +938,7 @@
           const tr = document.createElement("tr");
           const td = document.createElement("td");
           td.colSpan = 6;
-          td.textContent = "No matching flows captured yet.";
+          td.textContent = selectedPackage ? "No captured flows for this app yet." : "No matching flows captured yet.";
           td.style.color = "#8ea2c4";
           tr.appendChild(td);
           tbody.appendChild(tr);
@@ -503,7 +960,13 @@
           tdProto.appendChild(badge);
 
           const tdApp = document.createElement("td");
-          tdApp.textContent = f.appName || "Unknown";
+          const appWrap = document.createElement("span");
+          appWrap.className = "app-cell";
+          appWrap.appendChild(makeAvatar(f.packageName || "", f.appName || "Unknown", "sm"));
+          const appText = document.createElement("span");
+          appText.textContent = f.appName || "Unknown";
+          appWrap.appendChild(appText);
+          tdApp.appendChild(appWrap);
 
           const tdHost = document.createElement("td");
           tdHost.className = "mono";
@@ -542,9 +1005,11 @@
         const container = el("detailBody");
         container.replaceChildren();
         if (!selectedDetail || !selectedDetail.flow) {
+          el("detailTitle").textContent = "Select a flow to inspect";
+          el("detailSubtitle").textContent = "Overview, headers, JSON, hex dump, WebSocket frames, DNS & MQTT";
           const msg = document.createElement("div");
           msg.className = "sub";
-          msg.textContent = "Select a flow to inspect.";
+          msg.textContent = "No flow selected.";
           container.appendChild(msg);
           return;
         }
@@ -664,9 +1129,19 @@
         });
       });
 
-      el("searchInput").addEventListener("input", refreshAll);
-      el("protoFilter").addEventListener("change", refreshAll);
-      el("statusFilter").addEventListener("change", refreshAll);
+      el("btnToggleApps").addEventListener("click", () => {
+        const drawer = el("appsDrawer");
+        const isHidden = drawer.classList.toggle("hidden");
+        el("btnToggleApps").textContent = isHidden ? "Manage All Apps" : "Hide All Apps";
+        renderApps();
+      });
+      el("appSearchInput").addEventListener("input", renderApps);
+      el("appEnabledOnlyChk").addEventListener("change", renderApps);
+      el("appFilter").addEventListener("change", () => selectPackageFilter(el("appFilter").value, false));
+
+      el("searchInput").addEventListener("input", () => refreshFlowsOnly(false));
+      el("protoFilter").addEventListener("change", () => refreshFlowsOnly(false));
+      el("statusFilter").addEventListener("change", () => refreshFlowsOnly(false));
       el("btnRefresh").addEventListener("click", refreshAll);
       el("btnStart").addEventListener("click", async () => {
         const res = await apiFetch("/api/capture/start", { method: "POST" });

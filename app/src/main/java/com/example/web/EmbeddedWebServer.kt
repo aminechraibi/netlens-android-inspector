@@ -2,15 +2,16 @@ package com.example.web
 
 import android.content.Context
 import android.net.VpnService
+import com.example.data.AppInventoryProvider
 import com.example.data.FlowRepository
 import com.example.data.SettingsRepository
 import com.example.export.CaptureExporters
+import com.example.model.AppInfo
 import com.example.model.CapturedFlow
 import com.example.model.Direction
 import com.example.model.FlowFilter
 import com.example.model.ProtocolType
 import com.example.protocol.PacketCodec
-import com.example.security.CredentialRedactor
 import com.example.vpn.InspectorVpnService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +21,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -40,7 +45,8 @@ class EmbeddedWebServer(
     private val context: Context,
     private val scope: CoroutineScope,
     private val flowRepository: FlowRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val appInventoryProvider: AppInventoryProvider = AppInventoryProvider(context)
 ) {
 
     private val json = Json { encodeDefaults = true }
@@ -170,16 +176,124 @@ class EmbeddedWebServer(
                     writeResponse(out, 200, "OK", "application/json; charset=utf-8", payload)
                 }
 
+                request.method == "GET" && pathOnly == "/api/apps" -> {
+                    val settings = settingsRepository.settingsFlow.first()
+                    val allFlows = flowRepository.flows.value
+                    val flowCounts = HashMap<String, Int>()
+                    val flowBytes = HashMap<String, Long>()
+                    val flowAppNames = HashMap<String, String>()
+                    for (flow in allFlows) {
+                        flowCounts[flow.packageName] = (flowCounts[flow.packageName] ?: 0) + 1
+                        flowBytes[flow.packageName] = (flowBytes[flow.packageName] ?: 0L) + flow.bytesSent + flow.bytesReceived
+                        if (flow.packageName.isNotBlank() && flow.appName.isNotBlank()) {
+                            flowAppNames.putIfAbsent(flow.packageName, flow.appName)
+                        }
+                    }
+
+                    val merged = LinkedHashMap<String, AppInfo>()
+                    for (appInfo in appInventoryProvider.getInstalledApps()) {
+                        merged[appInfo.packageName] = appInfo
+                    }
+                    for (pkg in settings.selectedPackages + flowAppNames.keys) {
+                        if (pkg.isNotBlank() && !merged.containsKey(pkg)) {
+                            merged[pkg] = AppInfo(
+                                packageName = pkg,
+                                appName = flowAppNames[pkg] ?: pkg,
+                                uid = -1
+                            )
+                        }
+                    }
+
+                    val sortedApps = merged.values.sortedWith(
+                        compareByDescending<AppInfo> { it.packageName in settings.selectedPackages }
+                            .thenByDescending { flowCounts[it.packageName] ?: 0 }
+                            .thenBy { it.appName.lowercase() }
+                    )
+
+                    val appsJson = buildJsonArray {
+                        for (appInfo in sortedApps) {
+                            val pkg = appInfo.packageName
+                            val iconDataUrl = AppInventoryProvider.loadAppIconDataUrl(context, pkg)
+                            add(
+                                buildJsonObject {
+                                    put("packageName", pkg)
+                                    put("appName", appInfo.appName)
+                                    put("uid", appInfo.uid)
+                                    put("enabled", pkg in settings.selectedPackages)
+                                    put("flowCount", flowCounts[pkg] ?: 0)
+                                    put("totalBytes", flowBytes[pkg] ?: 0L)
+                                    if (iconDataUrl != null) {
+                                        put("iconDataUrl", iconDataUrl)
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    val payload = buildJsonObject {
+                        put("captureNoAppTraffic", settings.captureNoAppTraffic)
+                        put("noAppFlowCount", flowCounts[""] ?: 0)
+                        put("noAppBytes", flowBytes[""] ?: 0L)
+                        put("enabledCount", settings.selectedPackages.size)
+                        put("apps", appsJson)
+                    }.toString().toByteArray(Charsets.UTF_8)
+                    writeResponse(out, 200, "OK", "application/json; charset=utf-8", payload)
+                }
+
+                request.method == "POST" && pathOnly == "/api/apps/toggle" -> {
+                    val bodyStr = String(request.body, Charsets.UTF_8)
+                    val obj = runCatching { json.parseToJsonElement(bodyStr) as? JsonObject }.getOrNull()
+                    if (obj == null) {
+                        writeJsonError(out, 400, "Bad Request", "Invalid JSON payload.")
+                    } else {
+                        val noApp = (obj["noApp"] as? JsonPrimitive)?.booleanOrNull == true
+                        val pkg = (obj["packageName"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        val enabled = (obj["enabled"] as? JsonPrimitive)?.booleanOrNull
+                        if (enabled == null || (!noApp && pkg.isEmpty())) {
+                            writeJsonError(out, 400, "Bad Request", "Specify enabled and either packageName or noApp.")
+                        } else {
+                            if (noApp) {
+                                settingsRepository.setCaptureNoAppTraffic(enabled)
+                            } else {
+                                settingsRepository.setPackageEnabled(pkg, enabled)
+                            }
+                            val updated = settingsRepository.settingsFlow.first()
+                            if (flowRepository.vpnRunning.value) {
+                                if (!updated.captureNoAppTraffic && updated.selectedPackages.isEmpty()) {
+                                    InspectorVpnService.stop(context)
+                                } else {
+                                    InspectorVpnService.reload(context)
+                                }
+                            }
+                            val payload = buildJsonObject {
+                                put("ok", true)
+                                put("captureNoAppTraffic", updated.captureNoAppTraffic)
+                                put("selectedPackages", buildJsonArray {
+                                    updated.selectedPackages.sorted().forEach { add(JsonPrimitive(it)) }
+                                })
+                            }.toString().toByteArray(Charsets.UTF_8)
+                            writeResponse(out, 200, "OK", "application/json; charset=utf-8", payload)
+                        }
+                    }
+                }
+
                 request.method == "GET" && pathOnly == "/api/flows" -> {
                     val settings = settingsRepository.settingsFlow.first()
                     val q = queryParams["q"].orEmpty().trim()
                     val protoFilter = queryParams["protocol"]?.takeIf { it.isNotBlank() }?.let { raw ->
                         runCatching { ProtocolType.valueOf(raw) }.getOrNull()
                     }
+                    val rawPkg = queryParams["package"]
+                    val packageFilter = when {
+                        rawPkg.isNullOrEmpty() -> null
+                        rawPkg == NO_APP_QUERY_KEY -> ""
+                        else -> rawPkg
+                    }
                     val filter = FlowFilter(
                         query = q,
                         protocols = protoFilter?.let { setOf(it) } ?: emptySet(),
-                        statusBucket = queryParams["status"]?.takeIf { it.isNotBlank() }
+                        statusBucket = queryParams["status"]?.takeIf { it.isNotBlank() },
+                        packageName = packageFilter
                     )
                     val filtered = filterFlows(flowRepository.flows.value, filter).take(500)
                     val arr = buildJsonArray {
@@ -466,6 +580,7 @@ class EmbeddedWebServer(
     }
 
     companion object {
+        const val NO_APP_QUERY_KEY = "__NO_APP__"
         private const val SESSION_TTL_MS = 12L * 60L * 60L * 1000L
 
         fun filterFlows(flows: List<CapturedFlow>, filter: FlowFilter): List<CapturedFlow> {

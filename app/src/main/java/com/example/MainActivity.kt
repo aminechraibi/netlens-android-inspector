@@ -108,11 +108,20 @@ fun NetLensAppRoot(viewModel: MainViewModel = viewModel()) {
     val webServerUrl by viewModel.webServerUrl.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
+    val flowCountsByPackage by viewModel.flowCountsByPackage.collectAsStateWithLifecycle()
     val selectedFlowId by viewModel.selectedFlowId.collectAsStateWithLifecycle()
     val selectedFlow by viewModel.selectedFlow.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val lastSavedCertUri by viewModel.lastSavedCertUri.collectAsStateWithLifecycle()
     val lastSavedExport by viewModel.lastSavedExport.collectAsStateWithLifecycle()
+
+    val activeAppLabel = remember(filter.packageName, installedApps, flows) {
+        val pkg = filter.packageName ?: return@remember null
+        if (pkg.isEmpty()) "System / No-App"
+        else installedApps.firstOrNull { it.packageName == pkg }?.appName
+            ?: flows.firstOrNull { it.packageName == pkg }?.appName
+            ?: pkg
+    }
 
     var pendingExportFormat by remember { mutableStateOf<ExportFormat?>(null) }
 
@@ -285,6 +294,8 @@ fun NetLensAppRoot(viewModel: MainViewModel = viewModel()) {
                                         onSelectFlow = { viewModel.selectFlow(it) },
                                         onOpenApps = { navigateToTab(AppsRoute) },
                                         onOpenSettings = { navigateToTab(SettingsRoute) },
+                                        activeAppLabel = activeAppLabel,
+                                        onClearAppFilter = { viewModel.setAppFilter(null) },
                                         modifier = Modifier.weight(1.1f).fillMaxHeight()
                                     )
                                     VerticalDivider()
@@ -320,7 +331,9 @@ fun NetLensAppRoot(viewModel: MainViewModel = viewModel()) {
                                         navController.navigate(FlowDetailRoute(id))
                                     },
                                     onOpenApps = { navigateToTab(AppsRoute) },
-                                    onOpenSettings = { navigateToTab(SettingsRoute) }
+                                    onOpenSettings = { navigateToTab(SettingsRoute) },
+                                    activeAppLabel = activeAppLabel,
+                                    onClearAppFilter = { viewModel.setAppFilter(null) }
                                 )
                             }
                         }
@@ -339,7 +352,13 @@ fun NetLensAppRoot(viewModel: MainViewModel = viewModel()) {
                                 onSetAllPackages = { enabled ->
                                     viewModel.setAllPackagesEnabled(context, enabled)
                                 },
-                                onRefreshApps = viewModel::refreshInstalledApps
+                                onRefreshApps = viewModel::refreshInstalledApps,
+                                appFlowCounts = flowCountsByPackage,
+                                noAppFlowCount = flowCountsByPackage[""] ?: 0,
+                                onInspectApp = { pkg ->
+                                    viewModel.setAppFilter(pkg)
+                                    navigateToTab(TrafficRoute)
+                                }
                             )
                         }
 

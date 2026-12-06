@@ -3,11 +3,18 @@ package com.example.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Process
 import android.system.OsConstants
+import android.util.Base64
+import android.util.LruCache
 import com.example.model.AppInfo
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -31,7 +38,7 @@ class AppInventoryProvider(private val context: Context) {
             val appInfo = ri.activityInfo?.applicationInfo ?: continue
             val pkg = appInfo.packageName
             if (pkg == context.packageName || unique.containsKey(pkg)) continue
-            val label = pm.getApplicationLabel(appInfo)?.toString()?.ifBlank { pkg } ?: pkg
+            val label = pm.getApplicationLabel(appInfo).toString().ifBlank { pkg }
             unique[pkg] = AppInfo(
                 packageName = pkg,
                 appName = label,
@@ -82,7 +89,7 @@ class AppInventoryProvider(private val context: Context) {
                     @Suppress("DEPRECATION")
                     pm.getApplicationInfo(pkg, 0)
                 }
-                pm.getApplicationLabel(ai)?.toString()
+                pm.getApplicationLabel(ai).toString()
             }.getOrNull()?.ifBlank { pkg } ?: pkg
             AppInfo(packageName = pkg, appName = label, uid = uid)
         } else {
@@ -123,5 +130,59 @@ class AppInventoryProvider(private val context: Context) {
             }
         }
         return Process.INVALID_UID
+    }
+
+    companion object {
+        private val bitmapCache = LruCache<String, Bitmap>(96)
+        private val missingIcons = ConcurrentHashMap.newKeySet<String>()
+        private val dataUrlCache = ConcurrentHashMap<String, String>()
+
+        fun loadAppIconBitmap(context: Context, packageName: String, sizePx: Int = 96): Bitmap? {
+            if (packageName.isBlank()) return null
+            val key = "$packageName:$sizePx"
+            bitmapCache.get(key)?.let { return it }
+            if (key in missingIcons) return null
+
+            val bmp = runCatching {
+                val drawable = context.packageManager.getApplicationIcon(packageName)
+                drawableToBitmap(drawable, sizePx)
+            }.getOrNull()
+
+            if (bmp != null) {
+                bitmapCache.put(key, bmp)
+            } else {
+                missingIcons.add(key)
+            }
+            return bmp
+        }
+
+        fun loadAppIconDataUrl(context: Context, packageName: String): String? {
+            if (packageName.isBlank()) return null
+            dataUrlCache[packageName]?.let { return it }
+            val bmp = loadAppIconBitmap(context, packageName, sizePx = 48) ?: return null
+            val url = runCatching {
+                val out = ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+                val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                "data:image/png;base64,$b64"
+            }.getOrNull() ?: return null
+            if (dataUrlCache.size < 160) {
+                dataUrlCache[packageName] = url
+            }
+            return url
+        }
+
+        private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {
+            if (drawable is BitmapDrawable && drawable.bitmap != null &&
+                drawable.bitmap.width == sizePx && drawable.bitmap.height == sizePx
+            ) {
+                return drawable.bitmap
+            }
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            return bitmap
+        }
     }
 }

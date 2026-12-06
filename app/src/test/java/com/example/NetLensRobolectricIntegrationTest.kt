@@ -193,6 +193,65 @@ class NetLensRobolectricIntegrationTest {
             assertFalse(flowsJson.contains("secret_live_token"))
             flowsConn.disconnect()
 
+            // Test per-app web endpoints: /api/apps, /api/apps/toggle, and /api/flows?package=
+            flowRepo.upsertFlow(
+                CapturedFlow(
+                    id = flowRepo.allocateFlowId(),
+                    startedAtMs = 1700000000100L,
+                    updatedAtMs = 1700000000120L,
+                    durationMs = 20L,
+                    packageName = "",
+                    appName = "DNS Resolver (netd)",
+                    protocol = ProtocolType.DNS,
+                    transport = "UDP",
+                    inspectionStatus = InspectionStatus.CLEARTEXT,
+                    sourceIp = "10.215.173.1",
+                    sourcePort = 51000,
+                    destIp = "8.8.8.8",
+                    destPort = 53,
+                    host = "dns.google"
+                )
+            )
+
+            val toggleAppConn = (URL("$base2/api/apps/toggle").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Cookie", cookie)
+                setRequestProperty("X-Requested-With", "NetLensDashboard")
+                setRequestProperty("Content-Type", "application/json")
+                outputStream.write("""{"packageName":"com.example.client","enabled":true}""".toByteArray())
+            }
+            assertEquals(200, toggleAppConn.responseCode)
+            toggleAppConn.disconnect()
+
+            val appsConn = (URL("$base2/api/apps").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Cookie", cookie)
+            }
+            assertEquals(200, appsConn.responseCode)
+            val appsJson = appsConn.inputStream.bufferedReader().readText()
+            assertTrue(appsJson.contains("com.example.client"))
+            assertTrue(appsJson.contains("\"enabled\":true"))
+            assertTrue(appsJson.contains("\"noAppFlowCount\":1"))
+            appsConn.disconnect()
+
+            val pkgFlowsConn = (URL("$base2/api/flows?package=com.example.client").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Cookie", cookie)
+            }
+            assertEquals(200, pkgFlowsConn.responseCode)
+            val pkgFlowsJson = pkgFlowsConn.inputStream.bufferedReader().readText()
+            assertTrue(pkgFlowsJson.contains("api.service.dev"))
+            assertFalse(pkgFlowsJson.contains("dns.google"))
+            pkgFlowsConn.disconnect()
+
+            val noAppFlowsConn = (URL("$base2/api/flows?package=${EmbeddedWebServer.NO_APP_QUERY_KEY}").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Cookie", cookie)
+            }
+            assertEquals(200, noAppFlowsConn.responseCode)
+            val noAppFlowsJson = noAppFlowsConn.inputStream.bufferedReader().readText()
+            assertTrue(noAppFlowsJson.contains("dns.google"))
+            assertFalse(noAppFlowsJson.contains("api.service.dev"))
+            noAppFlowsConn.disconnect()
+
             val harConn = (URL("$base2/api/export/har").openConnection() as HttpURLConnection).apply {
                 setRequestProperty("Cookie", cookie)
             }
